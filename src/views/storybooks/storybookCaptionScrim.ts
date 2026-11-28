@@ -17,11 +17,21 @@ export function localCaptionGradient(scrim: CaptionScrim) {
   const feather = (direction: string, start: number, end: number, origin: number, size: number) => {
     const first = (start - origin) / size * 100
     const last = (end - origin) / size * 100
-    return `linear-gradient(${direction}, transparent, #000 ${first}%, #000 ${last}%, transparent)`
+    const stops = [
+      'transparent 0%',
+      `#00000028 ${first / 4}%`,
+      `#000000d7 ${first * .75}%`,
+      `#000 ${first}%`,
+      `#000 ${last}%`,
+      `#000000d7 ${last + (100 - last) / 4}%`,
+      `#00000028 ${last + (100 - last) * .75}%`,
+      'transparent 100%',
+    ]
+    return `linear-gradient(${direction}, ${stops.join(', ')})`
   }
   return {
     backgroundColor: scrim.color || '#FFFFFF',
-    borderRadius: scrim.style === 'local-smooth-glow' ? '24% / 28%' : '0',
+    borderRadius: scrim.style === 'local-smooth-glow' && scrim.softLines?.length ? '24% / 28%' : '0',
     opacity: scrim.opacity ?? 0.50,
     maskImage: [
       feather('to right', core.left, core.right, scrim.left, scrim.width),
