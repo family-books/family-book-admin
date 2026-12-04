@@ -98,3 +98,21 @@ export const getStorybookTemplateScripts = (): Promise<ApiResponse<StorybookTemp
 export const reviewStorybookInterestOption = (code: string, option: string): Promise<ApiResponse<StorybookOptionReview>> =>
   request.post(`/api/admin/storybook/story-templates/${encodeURIComponent(code)}/options/${encodeURIComponent(option)}/review`,
     null, { timeout: 120000 })
+
+export interface StorybookPrintReviewEntry {
+  id: string
+  kind: string
+  pageNumber: number
+  state: string
+  detail?: string
+  resolution?: string
+}
+
+export const getStorybookPrintReview = (id: string): Promise<ApiResponse<{ entries: StorybookPrintReviewEntry[] }>> =>
+  request.get(`/api/admin/storybook/orders/${id}/print-review`)
+
+export const resolveStorybookPrintReview = (id: string, entryId: string, resolution: string): Promise<ApiResponse<null>> =>
+  request.post(`/api/admin/storybook/orders/${id}/print-review/${entryId}/resolve`, { resolution })
+
+export const queueStorybookCourtesyIllustration = (id: string, entryId: string, correctedText?: string): Promise<ApiResponse<null>> =>
+  request.post(`/api/admin/storybook/orders/${id}/print-review/${entryId}/regenerate`, { correctedText })

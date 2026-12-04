@@ -117,6 +117,8 @@ export interface StorybookOrder {
   unitPrice: number
   totalAmount: number
   orderStatus: string
+  pendingPrintReview?: boolean
+  adminConfirmationAvailable?: boolean
   recipientName: string
   phone: string
   fullAddress: string

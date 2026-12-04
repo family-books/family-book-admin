@@ -52,7 +52,9 @@
             <div class="order-actions">
               <el-button size="small" :disabled="!hasBookDetails(row)" @click="copyProduction(row)">复制资料</el-button>
               <el-button v-if="row.artworkSupported" size="small" @click="openArtwork(row)">插画</el-button>
-              <el-button v-if="row.orderStatus === 'confirming'" size="small" type="primary" @click="confirmOrder(row)">代确认</el-button>
+              <el-button v-if="row.orderStatus === 'confirming'" size="small" :type="row.pendingPrintReview ? 'warning' : 'default'"
+                @click="openPrintReview(row)">{{ row.pendingPrintReview ? '印前待处理' : '印前记录' }}</el-button>
+              <el-button v-if="row.adminConfirmationAvailable" size="small" type="primary" @click="confirmOrder(row)">代确认</el-button>
               <el-upload v-if="canUploadPdf(row)" :show-file-list="false" accept="application/pdf" :http-request="(options:any)=>uploadDigital(row,options)">
                 <el-button size="small" type="primary">{{ row.productType === 'digital' ? '上传电子 PDF' : '上传印刷 PDF' }}</el-button>
               </el-upload>
@@ -85,6 +87,30 @@
       <el-pagination class="pagination" v-model:current-page="page" v-model:page-size="pageSize" :total="total" layout="total, prev, pager, next, sizes" :page-sizes="[10,20,50]" @current-change="load" @size-change="load" />
     </el-card>
     <StorybookTemplateReader v-else />
+    <el-dialog :model-value="!!printReviewOrder" title="印前处理" width="min(820px, 94vw)" @closed="printReviewEntries = []"
+      @update:model-value="printReviewOrder = null">
+      <p v-if="printReviewOrder">订单 {{ printReviewOrder.orderNo }} · 内部编号 {{ printReviewOrder.id }}</p>
+      <el-button :loading="printReviewBusy" @click="refreshPrintReview">刷新记录</el-button>
+      <el-table :data="printReviewEntries" empty-text="暂无印前记录">
+        <el-table-column label="页面" width="85">
+          <template #default="{ row }">{{ row.pageNumber === 1 ? '封面' : `第 ${row.pageNumber} 页` }}</template>
+        </el-table-column>
+        <el-table-column label="处理状态" min-width="120">
+          <template #default="{ row }">{{ reviewKind[row.kind] }} · {{ reviewState[row.state] }}</template>
+        </el-table-column>
+        <el-table-column prop="detail" label="问题或修正文案" min-width="160" />
+        <el-table-column prop="resolution" label="处理结果" min-width="130" />
+        <el-table-column label="操作" min-width="185">
+          <template #default="{ row }">
+            <template v-if="row.kind === 'feedback' && row.state === 'open'">
+              <el-button size="small" :disabled="printReviewBusy" @click="queueCourtesy(row)">重生成候选</el-button>
+              <el-button size="small" :disabled="printReviewBusy" @click="resolvePrintReview(row)">回复并结单</el-button>
+            </template>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
+
     <el-dialog v-model="artworkVisible" title="绘本插画与分镜" width="min(820px, 94vw)" @closed="closeArtwork">
       <div v-loading="artworkBusy">
         <div class="artwork-actions">
@@ -142,7 +168,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ArrowDown } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getStorybookArtwork, getStorybookOrders, getStorybookPreviews, getStorybookPreviewArtwork, queueStorybookArtwork, retryStorybookReaderPdf, confirmStorybookOrder, shipStorybookOrder, updateStorybookOrderStatus, uploadStorybookDigitalFile } from '@/api/storybooks'
-import type { StorybookArtwork, StorybookPreview } from '@/api/storybooks'
+import { getStorybookPrintReview, queueStorybookCourtesyIllustration, resolveStorybookPrintReview,
+  type StorybookPrintReviewEntry, type StorybookArtwork, type StorybookPreview } from '@/api/storybooks'
 import StorybookPreviewPage from './StorybookPreviewPage.vue'
 import StorybookTemplateReader from './StorybookTemplateReader.vue'
 import { openStorybookPrint } from './storybookPrint'
@@ -209,6 +236,53 @@ const changeStatus = async (row: StorybookOrder, value: string) => {
   }
   await updateStorybookOrderStatus(row.id, value)
   ElMessage.success('状态已更新')
+  await load()
+}
+const printReviewOrder = ref<StorybookOrder | null>(null)
+const printReviewEntries = ref<StorybookPrintReviewEntry[]>([])
+const printReviewBusy = ref(false)
+const reviewKind: Record<string, string> = { regenerate: '用户重生成', courtesy: '客服重生成', feedback: '用户反馈' }
+const reviewState: Record<string, string> = {
+  open: '待处理', resolved: '已回复', queued: '排队中', running: '生成中', ready: '待用户选择',
+  accepted: '已选新版', kept: '已保留原版', failed: '生成失败'
+}
+async function refreshPrintReview() {
+  const order = printReviewOrder.value
+  if (!order) return
+  printReviewBusy.value = true
+  try {
+    const { data } = await getStorybookPrintReview(order.id)
+    if (printReviewOrder.value?.id === order.id) printReviewEntries.value = data.entries
+  } finally { printReviewBusy.value = false }
+}
+function openPrintReview(order: StorybookOrder) {
+  printReviewEntries.value = []
+  printReviewOrder.value = order
+  void refreshPrintReview()
+}
+async function resolvePrintReview(entry: StorybookPrintReviewEntry) {
+  const order = printReviewOrder.value
+  if (!order) return
+  const result = await ElMessageBox.prompt('处理结果将展示给用户，用户可回到对应页面复核。', '回复并结单', {
+    inputType: 'textarea', inputValidator: value => !!value?.trim() && value.trim().length <= 500 || '请输入 1 至 500 字'
+  }).catch(() => null)
+  if (!result) return
+  await resolveStorybookPrintReview(order.id, entry.id, result.value.trim())
+  await refreshPrintReview()
+  await load()
+}
+async function queueCourtesy(entry: StorybookPrintReviewEntry) {
+  const order = printReviewOrder.value
+  if (!order) return
+  const result = await ElMessageBox.prompt(entry.pageNumber === 1
+    ? '沿用原封面标题重生成，留空后确认。'
+    : '可填写修正后的整段正文。留空则沿用当前正文。用户将自行选择版本。', '重生成候选', {
+    inputType: 'textarea', inputValidator: value => (value?.trim().length || 0) <= (entry.pageNumber === 1 ? 0 : 500)
+      || '请检查修正文案'
+  }).catch(() => null)
+  if (!result) return
+  await queueStorybookCourtesyIllustration(order.id, entry.id, result.value?.trim() || undefined)
+  await refreshPrintReview()
   await load()
 }
 const confirmOrder = async (row: StorybookOrder) => {
