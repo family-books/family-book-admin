@@ -1,11 +1,11 @@
 <template>
-  <div v-if="page.layout === 'COVER'" class="preview cover-preview book-cover">
+  <div v-if="page.layout === 'COVER'" class="preview cover-preview book-cover" :class="{ 'square-page': squareFormat }">
     <img :src="page.imageUrl" alt="" />
     <div class="book-cover-copy">
       <span class="book-cover-title" :style="coverTitleStyle">{{ page.title }}</span>
     </div>
   </div>
-  <div v-else-if="page.layout === 'FULL_BLEED'" class="preview full-bleed-preview" :class="{ 'separate-caption': page.caption?.imageScale }">
+  <div v-else-if="page.layout === 'FULL_BLEED'" class="preview full-bleed-preview" :class="{ 'separate-caption': page.caption?.imageScale, 'square-page': squareFormat }">
     <img :src="page.imageUrl" alt="" :style="page.caption?.imageScale ? { left: (100 - page.caption.imageScale) / 2 + '%', width: page.caption.imageScale + '%', height: page.caption.imageScale + '%' } : undefined" />
     <img v-if="page.captionBlockUrl && page.captionBlockUrl !== failedCaptionBlock && page.caption?.scrim" class="caption-block"
       :src="page.captionBlockUrl" alt="" @error="failedCaptionBlock = page.captionBlockUrl || ''"
@@ -24,7 +24,7 @@
     <span v-else-if="!page.caption && page.qualityStatus !== 'caption_pending' && page.qualityStatus !== 'image_pending'"
       class="full-bleed-caption" :style="captionPosition">{{ page.text }}</span>
   </div>
-  <div v-else-if="page.layout && page.layout !== 'LEGACY'" class="preview story-preview">
+  <div v-else-if="page.layout && page.layout !== 'LEGACY'" class="preview story-preview" :class="{ 'square-page': squareFormat }">
     <div class="book-page" :class="storyLayout">
       <div class="story-image"><img :src="page.imageUrl" alt="" /></div>
       <div class="story-copy">
@@ -80,7 +80,7 @@ onMounted(() => {
   })
 })
 
-const props = defineProps<{ page: StorybookArtwork['pages'][number] }>()
+const props = defineProps<{ page: StorybookArtwork['pages'][number]; squareFormat?: boolean }>()
 
 const failedCaptionBlock = ref('')
 watch(() => props.page.captionBlockUrl, () => { failedCaptionBlock.value = '' })
@@ -116,6 +116,7 @@ const captionOutlineColor = (caption?: StorybookArtwork['pages'][number]['captio
 
 
 .preview{position:relative;overflow:hidden;width:100%;aspect-ratio:4 / 3;container-type:inline-size;--page-unit:calc(100cqw / 694)}
+.preview.square-page{aspect-ratio:1}
 .cover-preview img{width:100%;height:100%;object-fit:cover}
 .story-preview{background:#fff}
 .book-page{height:100%}

@@ -134,7 +134,7 @@
           <article v-for="page in artwork.pages" :key="page.number">
             <button v-if="page.imageUrl" type="button" class="artwork-thumbnail"
               :aria-label="`放大预览第 ${page.number} 页`" @click="expandedPageNumber = page.number">
-              <StorybookPreviewPage :page="page" />
+              <StorybookPreviewPage :page="page" :square-format="artwork.squareFormat" />
             </button>
             <strong>第 {{ page.number }} 页 · {{ page.title }}</strong>
             <p v-if="page.failure">
@@ -157,7 +157,7 @@
       </template>
     </el-dialog>
     <el-dialog v-model="expandedPreviewVisible" :title="expandedPage?.title || '绘本预览'" width="min(820px, 94vw)" append-to-body>
-      <StorybookPreviewPage v-if="expandedPage" :page="expandedPage" />
+      <StorybookPreviewPage v-if="expandedPage" :page="expandedPage" :square-format="artwork?.squareFormat" />
     </el-dialog>
     <el-dialog v-model="shipVisible" title="确认绘本发货" width="460px"><el-form label-width="90px"><el-form-item label="订单号">{{selected?.orderNo}}</el-form-item><el-form-item label="快递公司"><el-input v-model="expressCompany" placeholder="例如：顺丰速运"/></el-form-item><el-form-item label="快递单号"><el-input v-model="trackingNo" placeholder="请输入快递单号"/></el-form-item></el-form><template #footer><el-button @click="shipVisible=false">取消</el-button><el-button type="primary" :loading="submitting" @click="submitShip">确认发货</el-button></template></el-dialog>
   </div>
@@ -374,7 +374,7 @@ const refreshArtwork = async () => {
 const printArtwork = async () => {
   if (!artwork.value) return
   try {
-    await openStorybookPrint(artwork.value.pages)
+    await openStorybookPrint(artwork.value.pages, artwork.value.squareFormat)
   } catch (error) {
     ElMessage.warning(error instanceof Error ? error.message : '暂时无法打开绘本排版')
   }

@@ -43,6 +43,7 @@ interface StorybookCaption {
   lines: Array<{ text: string; left: number; top: number }>
 }
 export interface StorybookArtwork {
+  squareFormat?: boolean
   templateCode?: string
   status?: string
   error?: string

@@ -45,7 +45,7 @@ const styles = `
   @media print { body { background: white; } article { margin: 0; } }
 `
 
-export async function openStorybookPrint(pages: StorybookArtwork['pages']) {
+export async function openStorybookPrint(pages: StorybookArtwork['pages'], squareFormat = false) {
   if (!pages.length || pages.some(page => page.layout !== 'DEDICATION' && !page.imageUrl)) {
     throw new Error('请先生成全部插画')
   }
@@ -59,7 +59,9 @@ export async function openStorybookPrint(pages: StorybookArtwork['pages']) {
   const doc = preview.document
   doc.title = pages[0].title || '绘本排版'
   const style = doc.createElement('style')
-  style.textContent = styles
+  style.textContent = styles + (squareFormat
+    ? '@page { size: 254mm 254mm; } article { width: 254mm; height: 254mm; }'
+    : '')
   doc.head.append(style)
 
   const images: HTMLImageElement[] = []
