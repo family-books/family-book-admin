@@ -243,7 +243,7 @@ const printReviewEntries = ref<StorybookPrintReviewEntry[]>([])
 const printReviewBusy = ref(false)
 const reviewKind: Record<string, string> = { regenerate: '用户重生成', courtesy: '客服重生成', feedback: '用户反馈' }
 const reviewState: Record<string, string> = {
-  open: '待处理', resolved: '已回复', queued: '排队中', running: '生成中', ready: '待用户选择',
+  open: '待处理', resolved: '已回复', withdrawn: '用户已撤回', queued: '排队中', running: '生成中', ready: '待用户选择',
   accepted: '已选新版', kept: '已保留原版', failed: '生成失败'
 }
 async function refreshPrintReview() {
