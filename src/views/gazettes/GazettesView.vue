@@ -53,10 +53,19 @@
                 <el-table-column label="状态" width="90"><template #default="{ row: task }"><el-tag :type="getPrintStatusType(task.printStatus)" size="small">{{ getPrintStatusLabel(task.printStatus) }}</el-tag></template></el-table-column>
                 <el-table-column label="物流" min-width="180"><template #default="{ row: task }"><template v-if="task.trackingNo"><div>{{ getExpressCompanyLabel(task.expressCompany) }}</div><div class="tracking-no">{{ task.trackingNo }}</div></template><span v-else>—</span></template></el-table-column>
                 <el-table-column label="微信上报" min-width="150"><template #default="{ row: task }"><el-tag :type="getWechatTaskStatusType(task)" size="small">{{ getWechatTaskStatusLabel(task) }}</el-tag><el-tooltip v-if="task.wechatShippingError" :content="task.wechatShippingError"><span class="sync-error"> 查看原因</span></el-tooltip></template></el-table-column>
-                <el-table-column label="操作" min-width="500">
+                <el-table-column label="操作" min-width="640">
                   <template #default="{ row: task }"><div class="row-actions">
                     <el-button size="small" @click="openPrintAddressDialog(task)">查看地址</el-button>
                     <el-button size="small" :loading="downloading[`${task.id}:pdf`]" @click="downloadPrintFile(row, task, 'pdf')">下载PDF</el-button>
+                    <el-select
+                      :model-value="printFormatFor(task.id)"
+                      class="print-format-select"
+                      size="small"
+                      @click.stop
+                      @change="(value: string) => setPrintFormat(task.id, value)"
+                    >
+                      <el-option v-for="item in PRINT_IMAGE_FORMATS" :key="item.value" :label="item.label" :value="item.value" />
+                    </el-select>
                     <el-button size="small" :loading="downloading[`${task.id}:zip`]" @click="downloadPrintFile(row, task, 'zip')">下载图片包</el-button>
                     <el-button v-if="canRetryPrintWechatShipping(task)" size="small" type="warning" plain @click="retryPrintWechat(task)">重试微信上报</el-button>
                     <el-dropdown v-if="getValidTransitions(task.printStatus).length" @command="(cmd: string) => handlePrintStatusCommand(task, cmd)" trigger="click"><el-button size="small">更新状态</el-button><template #dropdown><el-dropdown-menu><el-dropdown-item v-for="status in getValidTransitions(task.printStatus)" :key="status" :command="status">{{ getPrintStatusLabel(status) }}</el-dropdown-item></el-dropdown-menu></template></el-dropdown>
@@ -196,6 +205,17 @@ const addressVisible = ref(false)
 const addressLoading = ref(false)
 const addressDetail = ref<GazetteAddress | null>(null)
 const downloading = ref<Record<string, boolean>>({})
+const printImageFormats = ref<Record<string, string>>({})
+const PRINT_IMAGE_FORMATS = [
+  { value: '212x289', label: '212×289 mm' },
+  { value: '210x285', label: '210×285 mm' },
+]
+function printFormatFor(taskId: string) {
+  return printImageFormats.value[taskId] || '212x289'
+}
+function setPrintFormat(taskId: string, value: string) {
+  printImageFormats.value[taskId] = value
+}
 const fullAddress = computed(() => addressDetail.value
   ? [addressDetail.value.province, addressDetail.value.city, addressDetail.value.district, addressDetail.value.address].filter(Boolean).join('')
   : '')
@@ -303,13 +323,16 @@ async function downloadPrintFile(gazette: Gazette, task: GazettePrintTask, forma
   if (downloading.value[key]) return
   downloading.value[key] = true
   try {
-    const response = format === 'pdf' ? await downloadPrintPdf(task.id) : await downloadPrintImages(task.id)
+    const response = format === 'pdf'
+      ? await downloadPrintPdf(task.id)
+      : await downloadPrintImages(task.id, printFormatFor(task.id))
     if (!response.data.size) throw new Error('下载文件为空')
     const url = URL.createObjectURL(response.data)
     const link = document.createElement('a')
     link.href = url
     const label = task.recipientLabel || task.recipientName || task.id
-    link.download = `${gazette.familyName}-第${gazette.issueNo}期-${label}${format === 'pdf' ? '.pdf' : '-图片包.zip'}`
+    const spec = format === 'zip' ? `-${printFormatFor(task.id)}` : ''
+    link.download = `${gazette.familyName}-第${gazette.issueNo}期-${label}${format === 'pdf' ? '.pdf' : `${spec}-图片包.zip`}`
     document.body.appendChild(link)
     link.click()
     link.remove()
@@ -481,6 +504,10 @@ onMounted(() => {
 .row-actions :deep(.regenerate-button) {
   --el-button-text-color: #000;
   --el-button-hover-text-color: #000;
+}
+
+.print-format-select {
+  width: 132px;
 }
 
 .capability-alert {

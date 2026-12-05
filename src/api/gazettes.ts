@@ -71,8 +71,9 @@ export function downloadGazettePdf(gazetteId: string): Promise<AxiosResponse<Blo
   })
 }
 
-export function downloadGazettePrintImages(gazetteId: string): Promise<AxiosResponse<Blob>> {
+export function downloadGazettePrintImages(gazetteId: string, format: string): Promise<AxiosResponse<Blob>> {
   return request.get<Blob, AxiosResponse<Blob>>(`/api/admin/gazette/${gazetteId}/print-images.zip`, {
+    params: { format },
     responseType: 'blob', timeout: 300000,
   })
 }
@@ -83,8 +84,9 @@ export function downloadPrintPdf(printId: string): Promise<AxiosResponse<Blob>> 
   })
 }
 
-export function downloadPrintImages(printId: string): Promise<AxiosResponse<Blob>> {
+export function downloadPrintImages(printId: string, format: string): Promise<AxiosResponse<Blob>> {
   return request.get<Blob, AxiosResponse<Blob>>(`/api/admin/gazette/print/${printId}/print-images.zip`, {
+    params: { format },
     responseType: 'blob', timeout: 300000,
   })
 }
